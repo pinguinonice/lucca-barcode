@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Barcode Labels</title>
+<meta name="description" content="Barcode-Etiketten als PDF erstellen – direkt im Browser.">
+<style>
+  :root {
+    --blue: #1a73e8; --blue-dark: #1558b0; --blue-soft: #e8f0fe;
+    --text: #202124; --muted: #5f6368; --line: #dadce0; --bg: #f1f3f4; --card: #fff;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 17px; line-height: 1.5;
+  }
+  header {
+    background: var(--card); border-bottom: 1px solid var(--line);
+    padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 1.3rem; display: flex; align-items: center; gap: 10px; }
+  header h1 svg { flex: none; }
+  .lang { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .lang button {
+    border: 0; background: none; padding: 6px 12px; font: inherit; font-size: 0.9rem; cursor: pointer; color: var(--muted);
+  }
+  .lang button[aria-pressed=true] { background: var(--blue); color: #fff; }
+
+  main {
+    display: grid; grid-template-columns: minmax(340px, 440px) 1fr; gap: 20px;
+    max-width: 1300px; margin: 0 auto; padding: 20px 16px 120px;
+  }
+  .steps { display: flex; flex-direction: column; gap: 16px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 18px; border: 1px solid var(--line); }
+  .card h2 { margin: 0 0 12px; font-size: 1.1rem; display: flex; align-items: center; gap: 10px; }
+  .num {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--blue); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 0.95rem; flex: none;
+  }
+  .help { color: var(--muted); font-size: 0.9rem; margin: 6px 0 0; }
+
+  label { display: block; font-weight: 600; font-size: 0.95rem; }
+  input[type=number], input[type=text], textarea, select {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 12px; margin-top: 6px;
+    border: 2px solid var(--line); border-radius: 10px; background: #fff; color: var(--text);
+  }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--blue); }
+  textarea { resize: vertical; min-height: 70px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .suggest {
+    margin-top: 10px; background: var(--blue-soft); color: var(--blue-dark); border: 0; border-radius: 10px;
+    padding: 10px 12px; font: inherit; font-size: 0.95rem; width: 100%; text-align: left; cursor: pointer;
+  }
+
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .choice {
+    position: relative; border: 2px solid var(--line); border-radius: 12px; padding: 12px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; font-weight: 600;
+    font-size: 0.95rem; background: #fff;
+  }
+  .choice input { position: absolute; opacity: 0; pointer-events: none; }
+  .choice:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); color: var(--blue-dark); }
+  .choice:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .choice small { font-weight: 400; color: var(--muted); }
+
+  .logo-drop {
+    margin-top: 6px; border: 2px dashed var(--line); border-radius: 12px; padding: 14px; display: flex;
+    align-items: center; gap: 12px; cursor: pointer; background: #fafafa;
+  }
+  .logo-drop:hover { border-color: var(--blue); }
+  .logo-drop img { width: 48px; height: 48px; object-fit: contain; }
+  .logo-drop input { display: none; }
+  .link-btn { background: none; border: 0; color: var(--blue); font: inherit; cursor: pointer; padding: 4px; text-decoration: underline; }
+
+  details.card { padding: 0; }
+  details.card summary {
+    padding: 16px 18px; cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between;
+  }
+  details.card summary::-webkit-details-marker { display: none; }
+  details.card summary::after { content: '▾'; color: var(--muted); }
+  details[open].card summary::after { content: '▴'; }
+  details .inner { padding: 0 18px 18px; }
+  .slider { margin-top: 14px; }
+  .slider .head { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.95rem; }
+  .slider output { color: var(--blue); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; margin: 10px 0 0; accent-color: var(--blue); height: 28px; }
+  .sub-h { margin: 20px 0 0; font-size: 0.85rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+
+  .preview-wrap { position: sticky; top: 20px; align-self: start; }
+  .preview { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; text-align: center; }
+  .preview h2 { margin: 0 0 12px; font-size: 1.1rem; }
+  #preview-canvas {
+    width: 100%; max-height: calc(100vh - 230px); object-fit: contain; background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.15), 0 4px 16px rgba(0,0,0,.08); border-radius: 4px;
+  }
+  #page-info { color: var(--muted); margin-top: 10px; font-size: 0.95rem; }
+
+  .action-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.96);
+    border-top: 1px solid var(--line); padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    display: flex; justify-content: center; gap: 12px; z-index: 10; backdrop-filter: blur(6px);
+  }
+  .btn-main {
+    flex: 1; max-width: 520px; background: var(--blue); color: #fff; border: 0; border-radius: 12px;
+    font: inherit; font-weight: 700; font-size: 1.1rem; padding: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .btn-main:hover:not(:disabled) { background: var(--blue-dark); }
+  .btn-main:disabled { opacity: .7; cursor: wait; }
+  .tip { font-size: 0.9rem; color: var(--muted); background: #fff8e1; border-radius: 10px; padding: 10px 12px; margin-top: 12px; text-align: left; }
+  .error { color: #c5221f; }
+
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; padding-top: 16px; }
+    .preview-wrap { position: static; }
+    #preview-canvas { max-height: 55vh; }
+    header h1 { font-size: 1.1rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="6" fill="#1a73e8"/><g fill="#fff"><rect x="6" y="7" width="2" height="14"/><rect x="10" y="7" width="1" height="14"/><rect x="13" y="7" width="3" height="14"/><rect x="18" y="7" width="1" height="14"/><rect x="21" y="7" width="2" height="14"/></g></svg>
+    <span data-i18n="title"></span>
+  </h1>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="de" aria-pressed="false">DE</button>
+    <button type="button" data-lang="en" aria-pressed="false">EN</button>
+  </div>
+</header>
+
+<main>
+  <form class="steps" id="form" onsubmit="return false">
+    <!-- Step 1 -->
+    <section class="card">
+      <h2><span class="num">1</span><span data-i18n="s1"></span></h2>
+      <div class="row2">
+        <label><span data-i18n="from"></span>
+          <input type="number" name="from" inputmode="numeric" min="0" value="1">
+        </label>
+        <label><span data-i18n="to"></span>
+          <input type="number" name="to" inputmode="numeric" min="0" value="24">
+        </label>
+      </div>
+      <p class="help" id="count-info"></p>
+      <button type="button" class="suggest" id="suggest" hidden></button>
+    </section>
+
+    <!-- Step 2 -->
+    <section class="card">
+      <h2><span class="num">2</span><span data-i18n="s2"></span></h2>
+      <div class="choices">
+        <label class="choice">
+          <input type="radio" name="layout" value="grid" checked>
+          <svg width="44" height="56" viewBox="0 0 44 56" aria-hidden="true"><rect x="1" y="1" width="42" height="54" rx="3" fill="#fff" stroke="currentColor" stroke-width="2"/><g fill="currentColor" opacity=".55"><rect x="6" y="6" width="9" height="8"/><rect x="17.5" y="6" width="9" height="8"/><rect x="29" y="6" width="9" height="8"/><rect x="6" y="17" width="9" height="8"/><rect x="17.5" y="17" width="9" height="8"/><rect x="29" y="17" width="9" height="8"/><rect x="6" y="28" width="9" height="8"/><rect x="17.5" y="28" width="9" height="8"/><rect x="29" y="28" width="9" height="8"/><rect x="6" y="39" width="9" height="8"/><rect x="17.5" y="39" width="9" height="8"/><rect x="29" y="39" width="9" height="8"/></g></svg>
+          <span data-i18n="grid"></span><small data-i18n="gridSub"></small>
+        </label>
+        <label class="choice">
+          <input type="radio" name="layout" value="single">
+          <svg width="56" height="44" viewBox="0 0 56 44" aria-hidden="true"><rect x="1" y="1" width="54" height="42" rx="3" fill="#fff" stroke="currentColor" stroke-width="2"/><g fill="currentColor" opacity=".55"><rect x="14" y="13" width="2" height="16"/><rect x="18" y="13" width="1" height="16"/><rect x="21" y="13" width="3" height="16"/><rect x="26" y="13" width="1" height="16"/><rect x="29" y="13" width="2" height="16"/><rect x="33" y="13" width="1" height="16"/><rect x="36" y="13" width="3" height="16"/><rect x="41" y="13" width="1" height="16"/></g></svg>
+          <span data-i18n="single"></span><small data-i18n="singleSub"></small>
+        </label>
+      </div>
+      <div id="sheet-box" style="margin-top:14px">
+        <label><span data-i18n="sheet"></span>
+          <select name="preset">
+            <option value="3x8">3 × 8 = 24</option>
+            <option value="3x7">3 × 7 = 21</option>
+            <option value="3x10">3 × 10 = 30</option>
+            <option value="2x8">2 × 8 = 16</option>
+            <option value="2x7">2 × 7 = 14</option>
+            <option value="4x10">4 × 10 = 40</option>
+            <option value="4x12">4 × 12 = 48</option>
+            <option value="custom" data-i18n="custom"></option>
+          </select>
+        </label>
+        <div class="row2" id="custom-grid" hidden style="margin-top:10px">
+          <label><span data-i18n="cols"></span><input type="number" name="cols" inputmode="numeric" min="1" max="10" value="3"></label>
+          <label><span data-i18n="rows"></span><input type="number" name="rows" inputmode="numeric" min="1" max="20" value="8"></label>
+        </div>
+        <p class="help" data-i18n="sheetHelp"></p>
+      </div>
+    </section>
+
+    <!-- Step 3 -->
+    <section class="card">
+      <h2><span class="num">3</span><span data-i18n="s3"></span></h2>
+      <label><span data-i18n="text"></span>
+        <textarea name="branding" rows="2" data-i18n-ph="textPh"></textarea>
+      </label>
+      <label style="margin-top:14px"><span data-i18n="logo"></span>
+        <div class="logo-drop" id="logo-drop">
+          <img id="logo-thumb" alt="" hidden>
+          <span id="logo-label" data-i18n="logoPick"></span>
+          <input type="file" id="logo" accept="image/*">
+        </div>
+      </label>
+      <button type="button" class="link-btn" id="clear-logo" hidden data-i18n="logoRemove"></button>
+    </section>
+
+    <!-- Advanced -->
+    <details class="card" id="advanced">
+      <summary data-i18n="adv"></summary>
+      <div class="inner">
+        <p class="help" data-i18n="advHelp"></p>
+        <div class="slider"><div class="head"><span data-i18n="textSize"></span><output data-for="text_size"></output></div>
+          <input type="range" name="text_size" min="50" max="300" step="10" value="100"></div>
+        <div class="slider"><div class="head"><span data-i18n="logoSize"></span><output data-for="logo_size"></output></div>
+          <input type="range" name="logo_size" min="20" max="200" step="5" value="100"></div>
+        <div id="adv-single">
+          <div class="slider"><div class="head"><span data-i18n="overall"></span><output data-for="single_size"></output></div>
+            <input type="range" name="single_size" min="30" max="200" step="5" value="100"></div>
+        </div>
+        <div id="adv-grid">
+          <p class="sub-h" data-i18n="align"></p>
+          <div class="slider"><div class="head"><span data-i18n="left"></span><output data-for="left_offset"></output></div>
+            <input type="range" name="left_offset" min="-30" max="30" step="0.5" value="0"></div>
+          <div class="slider"><div class="head"><span data-i18n="top"></span><output data-for="top_offset"></output></div>
+            <input type="range" name="top_offset" min="-30" max="30" step="0.5" value="0"></div>
+          <div class="slider"><div class="head"><span data-i18n="xsp"></span><output data-for="x_spacing"></output></div>
+            <input type="range" name="x_spacing" min="-20" max="50" step="0.5" value="0"></div>
+          <div class="slider"><div class="head"><span data-i18n="ysp"></span><output data-for="y_spacing"></output></div>
+            <input type="range" name="y_spacing" min="-20" max="50" step="0.5" value="0"></div>
+        </div>
+        <button type="button" class="link-btn" id="reset" style="margin-top:16px" data-i18n="reset"></button>
+      </div>
+    </details>
+  </form>
+
+  <div class="preview-wrap">
+    <section class="preview">
+      <h2 data-i18n="preview"></h2>
+      <canvas id="preview-canvas" role="img" aria-label="Preview"></canvas>
+      <div id="page-info" aria-live="polite"></div>
+      <div class="tip" data-i18n="printTip"></div>
+    </section>
+  </div>
+</main>
+
+<div class="action-bar">
+  <button type="button" class="btn-main" id="download">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5v2zm7-18-1 .01V14.2l-3.6-3.6L6 12l6 6 6-6-1.4-1.4-3.6 3.6V2.01z"/></svg>
+    <span id="download-label"></span>
+  </button>
+</div>
+
+<script src="vendor/JsBarcode.all.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ---------- texts ----------
+  const T = {
+    de: {
+      title: 'Barcode-Etiketten', s1: 'Welche Nummern?', from: 'Von', to: 'Bis',
+      count: n => n === 1 ? '1 Etikett' : n + ' Etiketten',
+      suggest: n => 'Weiter, wo du aufgehört hast: ab ' + n + ' →',
+      badRange: '„Bis“ muss größer oder gleich „Von“ sein.',
+      tooMany: 'Maximal 5000 Etiketten auf einmal.',
+      s2: 'Wie drucken?', grid: 'Etikettenbogen', gridSub: 'viele pro Seite', single: 'Einzeln', singleSub: '1 pro Seite, groß',
+      sheet: 'Etiketten pro Bogen (Spalten × Zeilen)', custom: 'Eigene Angabe …', cols: 'Spalten', rows: 'Zeilen',
+      sheetHelp: 'Zähle die Etiketten auf deinem Bogen: wie viele nebeneinander und wie viele untereinander.',
+      s3: 'Beschriftung (optional)', text: 'Text über dem Barcode', textPh: 'z. B. Schulbibliothek\nMusterschule',
+      logo: 'Logo', logoPick: 'Bild auswählen …', logoRemove: 'Logo entfernen',
+      adv: 'Feineinstellungen', advHelp: 'Nur nötig, wenn die Etiketten nach einem Probedruck nicht genau passen.',
+      textSize: 'Textgröße', logoSize: 'Logogröße', overall: 'Gesamtgröße',
+      align: 'Auf dem Bogen ausrichten', left: '→ Nach rechts schieben', top: '↓ Nach unten schieben',
+      xsp: 'Abstand zwischen Spalten', ysp: 'Abstand zwischen Zeilen', reset: 'Alles zurücksetzen',
+      preview: 'Vorschau', page: (p, n) => 'Seite 1 von ' + n,
+      printTip: '🖨️ Tipp: Beim Drucken „Tatsächliche Größe“ bzw. „100 %“ wählen – nicht „An Seite anpassen“. Mach zuerst einen Probedruck auf normalem Papier.',
+      download: n => 'PDF herunterladen (' + n + ')', working: (a, b) => 'Erstelle PDF … ' + a + '/' + b,
+      error: 'Etwas ist schiefgelaufen: '
+    },
+    en: {
+      title: 'Barcode Labels', s1: 'Which numbers?', from: 'From', to: 'To',
+      count: n => n === 1 ? '1 label' : n + ' labels',
+      suggest: n => 'Continue where you left off: from ' + n + ' →',
+      badRange: '"To" must be greater than or equal to "From".',
+      tooMany: 'At most 5000 labels at once.',
+      s2: 'How to print?', grid: 'Label sheet', gridSub: 'many per page', single: 'Single', singleSub: '1 per page, large',
+      sheet: 'Labels per sheet (columns × rows)', custom: 'Custom …', cols: 'Columns', rows: 'Rows',
+      sheetHelp: 'Count the labels on your sheet: how many across and how many down.',
+      s3: 'Label text (optional)', text: 'Text above the barcode', textPh: 'e.g. School Library\nExample School',
+      logo: 'Logo', logoPick: 'Choose an image …', logoRemove: 'Remove logo',
+      adv: 'Fine-tuning', advHelp: 'Only needed if the labels don’t line up after a test print.',
+      textSize: 'Text size', logoSize: 'Logo size', overall: 'Overall size',
+      align: 'Align on the sheet', left: '→ Move right', top: '↓ Move down',
+      xsp: 'Gap between columns', ysp: 'Gap between rows', reset: 'Reset everything',
+      preview: 'Preview', page: (p, n) => 'Page 1 of ' + n,
+      printTip: '🖨️ Tip: when printing, choose “Actual size” or “100%”, not “Fit to page”. Do a test print on plain paper first.',
+      download: n => 'Download PDF (' + n + ')', working: (a, b) => 'Creating PDF … ' + a + '/' + b,
+      error: 'Something went wrong: '
+    }
+  };
+  let lang = 'de';
+  const t = (k, ...a) => { const v = T[lang][k]; return typeof v === 'function' ? v(...a) : v; };
+
+  // ---------- storage (best-effort) ----------
+  const KEY = 'lucca-barcode-v2', LOGO_KEY = 'lucca-barcode-logo-v1', NEXT_KEY = 'lucca-barcode-next-start', LANG_KEY = 'lucca-barcode-lang';
+  const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const unstore = k => { try { localStorage.removeItem(k); } catch (e) {} };
+
+  // ---------- settings ----------
+  const form = document.getElementById('form');
+  const DEFAULTS = {
+    from: 1, to: 24, layout: 'grid', preset: '3x8', rows: 8, cols: 3,
+    x_spacing: 0, y_spacing: 0, left_offset: 0, top_offset: 0,
+    logo_size: 100, text_size: 100, single_size: 100, branding: ''
+  };
+  const MM_FIELDS = ['x_spacing', 'y_spacing', 'left_offset', 'top_offset'];
+
+  function num(name, def) { const v = parseFloat(form.elements[name].value); return isFinite(v) ? v : def; }
+
+  function readSettings() {
+    const s = {};
+    for (const k of Object.keys(DEFAULTS)) {
+      if (k === 'layout') s.layout = form.querySelector('input[name=layout]:checked').value;
+      else if (typeof DEFAULTS[k] === 'number') s[k] = num(k, DEFAULTS[k]);
+      else s[k] = form.elements[k].value;
+    }
+    s.from = Math.max(0, Math.floor(s.from));
+    s.to = Math.max(0, Math.floor(s.to));
+    if (s.preset !== 'custom') { const [c, r] = s.preset.split('x').map(Number); s.cols = c; s.rows = r; }
+    s.cols = Math.min(10, Math.max(1, Math.floor(s.cols)));
+    s.rows = Math.min(20, Math.max(1, Math.floor(s.rows)));
+    s.branding = s.branding.replace(/\r\n/g, '\n').trim();
+    s.start_number = s.from;
+    s.count = s.to - s.from + 1;
+    return s;
+  }
+
+  function applySettings(s) {
+    for (const [k, v] of Object.entries(s)) {
+      if (k === 'layout') { const r = form.querySelector('input[name=layout][value="' + v + '"]'); if (r) r.checked = true; }
+      else if (form.elements[k]) form.elements[k].value = v;
+    }
+  }
+
+  // ---------- UI text & state ----------
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+    document.title = t('title');
+    if (logoImg) document.getElementById('logo-label').textContent = logoName || t('logoPick');
+    refreshUI();
+  }
+
+  function refreshUI() {
+    const s = readSettings();
+    const grid = s.layout === 'grid';
+    document.getElementById('sheet-box').hidden = !grid;
+    document.getElementById('custom-grid').hidden = s.preset !== 'custom';
+    document.getElementById('adv-grid').hidden = !grid;
+    document.getElementById('adv-single').hidden = grid;
+    document.querySelectorAll('output[data-for]').forEach(o => {
+      const k = o.dataset.for, v = form.elements[k].value;
+      o.textContent = MM_FIELDS.includes(k) ? (v > 0 ? '+' : '') + v + ' mm' : v + ' %';
+    });
+
+    const info = document.getElementById('count-info');
+    const valid = s.count >= 1 && s.count <= 5000;
+    info.textContent = s.count < 1 ? t('badRange') : s.count > 5000 ? t('tooMany') : t('count', s.count);
+    info.classList.toggle('error', !valid);
+    const dl = document.getElementById('download');
+    if (!dl.dataset.busy) {
+      dl.disabled = !valid;
+      document.getElementById('download-label').textContent = t('download', valid ? t('count', s.count) : '–');
+    }
+
+    const sug = document.getElementById('suggest');
+    const next = parseInt(load(NEXT_KEY) || '', 10);
+    sug.hidden = !(isFinite(next) && next !== s.from);
+    if (!sug.hidden) sug.textContent = t('suggest', next);
+    sug.onclick = () => {
+      const span = Math.max(1, s.count);
+      form.elements.from.value = next;
+      form.elements.to.value = next + span - 1;
+      onChange();
+    };
+  }
+
+  // ---------- rendering ----------
+  const DPI = 300, mm2px = mm => mm * DPI / 25.4;
+  let logoImg = null, logoName = '';
+
+  // Barcode sizing: Code39, module 0.4 mm, bar height 15 mm, quiet zone 6.5 mm, scaled 1.2× (as in the server version)
+  const BC = (() => {
+    const k = 1.2;
+    return { module: Math.round(mm2px(0.4) * k), height: Math.round(mm2px(15) * k),
+             quiet: Math.round(mm2px(6.5) * k), vmargin: Math.round(mm2px(1) * k) };
+  })();
+
+  function barcodeCanvas(number) {
+    const c = document.createElement('canvas');
+    JsBarcode(c, String(number), {
+      format: 'CODE39', width: BC.module, height: BC.height, margin: 0,
+      marginTop: BC.vmargin, marginBottom: BC.vmargin, marginLeft: BC.quiet, marginRight: BC.quiet,
+      displayValue: false, background: '#ffffff', lineColor: '#000000'
+    });
+    return c;
+  }
+
+  // All labels in one batch get the same width (based on the longest number) so the sheet looks even.
+  function stickerFrame(s) {
+    const longest = String(Math.max(s.from, s.to, 0));
+    const W = Math.max(barcodeCanvas(longest).width, 600);
+    return { W, k: W / 600 };
+  }
+
+  function renderSticker(number, s, frame) {
+    const { W, k } = frame;
+    const bc = barcodeCanvas(number);
+    const pad = Math.round(14 * k), headerH = Math.round(110 * k), numberH = Math.round(40 * k);
+    const hasHeader = !!(logoImg || s.branding);
+    const H = pad + (hasHeader ? headerH : 0) + bc.height + numberH + pad;
+
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#000';
+    const FONT = '"Helvetica Neue", Helvetica, Arial, "DejaVu Sans", sans-serif';
+
+    let y = pad;
+    if (hasHeader) {
+      // Measure header content so logo + text block is centred as a unit
+      let lw = 0, lh = 0;
+      if (logoImg) {
+        const box = Math.round((headerH - 10 * k) * s.logo_size / 100);
+        const r = Math.min(box / logoImg.naturalWidth, box / logoImg.naturalHeight);
+        lw = Math.max(1, Math.round(logoImg.naturalWidth * r));
+        lh = Math.max(1, Math.round(logoImg.naturalHeight * r));
+      }
+      let lines = [], fs = 0, lineH = 0, tw = 0;
+      if (s.branding) {
+        lines = s.branding.split('\n');
+        fs = Math.round(30 * k * s.text_size / 100);
+        lineH = fs * 1.2;
+        ctx.font = '600 ' + fs + 'px ' + FONT;
+        tw = Math.max(...lines.map(l => ctx.measureText(l).width));
+      }
+      const gap = lw && tw ? Math.round(16 * k) : 0;
+      const total = lw + gap + tw;
+      let x = Math.max(pad, Math.round((W - total) / 2));
+      if (logoImg) {
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(logoImg, x, y + Math.round((headerH - lh) / 2), lw, lh);
+        x += lw + gap;
+      }
+      if (lines.length) {
+        ctx.font = '600 ' + fs + 'px ' + FONT;
+        ctx.textBaseline = 'middle';
+        const blockH = lineH * lines.length;
+        let ty = y + (headerH - blockH) / 2 + lineH / 2;
+        for (const l of lines) { ctx.fillText(l, x, ty); ty += lineH; }
+      }
+      y += headerH;
+    }
+
+    ctx.drawImage(bc, Math.round((W - bc.width) / 2), y);
+    y += bc.height;
+
+    ctx.font = Math.round(28 * k) + 'px ' + FONT;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(number), W / 2, y + numberH / 2);
+    return c;
+  }
+
+  // Page geometry in mm (A4); grid uses a 10 mm base margin like the server version
+  function pageGeometry(s) {
+    return s.layout === 'single'
+      ? { orientation: 'landscape', w: 297, h: 210, perPage: 1 }
+      : { orientation: 'portrait', w: 210, h: 297, perPage: s.rows * s.cols };
+  }
+
+  function placement(i, st, s, g) {
+    if (s.layout === 'single') {
+      const sc = Math.min(g.w * 0.8 / st.width, g.h * 0.6 / st.height) * (s.single_size / 100);
+      const w = st.width * sc, h = st.height * sc;
+      return { x: (g.w - w) / 2, y: (g.h - h) / 2, w, h };
+    }
+    const m = 10;
+    const sw = (g.w - 2 * m - (s.cols - 1) * s.x_spacing) / s.cols;
+    const sh = (g.h - 2 * m - (s.rows - 1) * s.y_spacing) / s.rows;
+    const row = Math.floor(i / s.cols), col = i % s.cols;
+    const x = m + s.left_offset + col * (sw + s.x_spacing);
+    const y = m + s.top_offset + row * (sh + s.y_spacing);
+    const p = 2;
+    const sc = Math.min((sw - 2 * p) / st.width, (sh - 2 * p) / st.height);
+    const w = st.width * sc, h = st.height * sc;
+    return { x: x + (sw - w) / 2, y: y + (sh - h) / 2, w, h, cell: { x, y, w: sw, h: sh } };
+  }
+
+  // ---------- preview ----------
+  const canvas = document.getElementById('preview-canvas');
+  function renderPreview() {
+    const s = readSettings();
+    const g = pageGeometry(s);
+    const count = Math.min(Math.max(s.count, 1), 5000);
+    const pages = Math.ceil(count / g.perPage);
+    const onPage = Math.min(g.perPage, count);
+    const ppm = 4 * Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(g.w * ppm);
+    canvas.height = Math.round(g.h * ppm);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingQuality = 'high';
+    const frame = stickerFrame(s);
+    for (let i = 0; i < (s.layout === 'grid' ? g.perPage : 1); i++) {
+      const st = i < onPage ? renderSticker(s.from + i, s, frame) : null;
+      const p = placement(i, st || { width: 1, height: 1 }, s, g);
+      if (p.cell) { // faint outline of each label position (preview only)
+        ctx.strokeStyle = '#d0d7e2'; ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(p.cell.x * ppm, p.cell.y * ppm, p.cell.w * ppm, p.cell.h * ppm);
+        ctx.setLineDash([]);
+      }
+      if (st) ctx.drawImage(st, p.x * ppm, p.y * ppm, p.w * ppm, p.h * ppm);
+    }
+    document.getElementById('page-info').textContent = t('page', 1, pages) + ' · ' + t('count', count);
+  }
+
+  let timer;
+  function schedulePreview() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      try { renderPreview(); }
+      catch (e) { console.error(e); document.getElementById('page-info').textContent = t('error') + e.message; }
+    }, 120);
+  }
+
+  // ---------- PDF ----------
+  async function downloadPdf() {
+    const s = readSettings();
+    if (s.count < 1 || s.count > 5000) return;
+    const g = pageGeometry(s);
+    const btn = document.getElementById('download'), label = document.getElementById('download-label');
+    btn.disabled = true; btn.dataset.busy = '1';
+    try {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: g.orientation, unit: 'mm', format: 'a4', compress: true });
+      const frame = stickerFrame(s);
+      for (let n = 0; n < s.count; n++) {
+        const idx = n % g.perPage;
+        if (n > 0 && idx === 0) doc.addPage('a4', g.orientation);
+        const st = renderSticker(s.from + n, s, frame);
+        const p = placement(idx, st, s, g);
+        doc.addImage(st, 'PNG', p.x, p.y, p.w, p.h, undefined, 'FAST');
+        if (n % 8 === 7) { label.textContent = t('working', n + 1, s.count); await new Promise(r => setTimeout(r, 0)); }
+      }
+      doc.save('barcodes_' + s.from + '-' + s.to + '.pdf');
+      store(NEXT_KEY, String(s.to + 1));
+    } catch (e) {
+      console.error(e);
+      alert(t('error') + e.message);
+    } finally {
+      delete btn.dataset.busy;
+      refreshUI();
+    }
+  }
+
+  // ---------- logo ----------
+  function setLogo(dataUrl, name, persist) {
+    const thumb = document.getElementById('logo-thumb'), lbl = document.getElementById('logo-label');
+    const clear = document.getElementById('clear-logo');
+    if (!dataUrl) {
+      logoImg = null; logoName = '';
+      thumb.hidden = true; clear.hidden = true; lbl.textContent = t('logoPick');
+      unstore(LOGO_KEY); schedulePreview();
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      logoImg = img; logoName = name || '';
+      thumb.src = dataUrl; thumb.hidden = false; clear.hidden = false;
+      lbl.textContent = logoName || t('logoPick');
+      if (persist) store(LOGO_KEY, JSON.stringify({ dataUrl, name }));
+      schedulePreview();
+    };
+    img.src = dataUrl;
+  }
+  document.getElementById('logo').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => setLogo(reader.result, f.name, true);
+    reader.readAsDataURL(f);
+  });
+  document.getElementById('logo-drop').addEventListener('click', e => {
+    if (e.target.id !== 'logo') { e.preventDefault(); document.getElementById('logo').click(); }
+  });
+  document.getElementById('clear-logo').addEventListener('click', () => {
+    document.getElementById('logo').value = '';
+    setLogo(null);
+  });
+
+  // ---------- wiring ----------
+  function onChange() {
+    const s = readSettings();
+    refreshUI();
+    const save = Object.assign({}, s); delete save.start_number; delete save.count;
+    store(KEY, JSON.stringify(save));
+    schedulePreview();
+  }
+  form.addEventListener('input', e => { if (e.target.id !== 'logo') onChange(); });
+  form.addEventListener('change', e => { if (e.target.id !== 'logo') onChange(); });
+  document.getElementById('download').addEventListener('click', downloadPdf);
+  document.getElementById('reset').addEventListener('click', () => {
+    applySettings(DEFAULTS);
+    document.getElementById('logo').value = '';
+    setLogo(null);
+    unstore(NEXT_KEY);
+    onChange();
+  });
+  document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => {
+    lang = b.dataset.lang; store(LANG_KEY, lang); applyLang(); schedulePreview();
+  }));
+
+  // ---------- init ----------
+  lang = load(LANG_KEY) || ((navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en');
+  let saved = {};
+  try { saved = JSON.parse(load(KEY) || '{}') || {}; } catch (e) {}
+  applySettings(Object.assign({}, DEFAULTS, saved));
+  applyLang();
+  try {
+    const l = JSON.parse(load(LOGO_KEY) || 'null');
+    if (l && l.dataUrl) setLogo(l.dataUrl, l.name, false);
+  } catch (e) {}
+  renderPreview();
+})();
+</script>
+</body>
+</html>

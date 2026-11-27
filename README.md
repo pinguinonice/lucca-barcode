@@ -11,6 +11,16 @@ A web-based barcode generation application built with Flask. This application al
 - Web-based interface for easy access
 - Session management for temporary storage
 
+## Browser version (GitHub Pages)
+
+The `docs/` folder holds a fully static version of the generator that runs entirely in the browser – no server, no login, nothing uploaded. Barcodes are drawn with [JsBarcode](https://github.com/lindell/JsBarcode) and the PDF is built with [jsPDF](https://github.com/parallax/jsPDF) (both vendored in `docs/vendor/`, MIT licensed).
+
+It is aimed at students and teachers: pick a number range, choose "label sheet" or "one per page", optionally add a school name/logo, and download the PDF. It works on phones, remembers the last settings in the browser and suggests where to continue next time. German and English are built in.
+
+**Publish it:** in the GitHub repository go to *Settings → Pages*, set *Source* to "Deploy from a branch", pick the branch (e.g. `main`) and the folder `/docs`, and save. The site appears at `https://<user>.github.io/lucca-barcode/` after a minute.
+
+**Try it locally:** just open `docs/index.html` in a browser.
+
 ## Prerequisites
 
 Before you begin, ensure you have installed:
